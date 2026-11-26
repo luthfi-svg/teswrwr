@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b1234" />
+  <meta name="theme-color" content="#1b49cf" />
   <meta name="color-scheme" content="dark" />
   <meta name="description" content="LUTSAVE — simple social media downloader." />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -14,9 +14,22 @@
 
 <body>
   <!-- Video background -->
-  <video class="video-background" autoplay muted loop playsinline preload="auto" poster="background.png" aria-hidden="true">
-    <source src="background.mp4" type="video/mp4" />
+  <video class="video-background" autoplay muted loop playsinline preload="none" poster="background.png" aria-hidden="true">
+    <source data-src="background.mp4" type="video/mp4" />
   </video>
+  <script>
+    // Muat video latar hanya pada desktop; mobile cukup memakai poster gambar.
+    (() => {
+      const video = document.querySelector(".video-background");
+      const source = video?.querySelector("source[data-src]");
+      const desktop = window.matchMedia("(min-width: 701px) and (pointer: fine)").matches;
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!video || !source || !desktop || reducedMotion || navigator.connection?.saveData) return;
+      source.src = source.dataset.src;
+      video.load();
+      video.play().catch(() => {});
+    })();
+  </script>
 
   <!-- Custom cursor — preserved -->
   <div class="custom-cursor" id="customCursor" aria-hidden="true">
@@ -229,12 +242,12 @@
 
   <!-- Existing notices/toasts preserved -->
   <div class="site-notice" id="notice" role="status" aria-live="polite">
-    <span class="notice-label">ℹ️ INFORMASI</span>
+    <span class="notice-label">INFORMASI</span>
     <span class="notice-text"></span>
   </div>
 
   <div class="broadcast-notice" id="broadcastNotice" aria-live="polite" aria-hidden="true">
-    <span class="broadcast-label">📢 BROADCAST LUTSAVE</span>
+    <span class="broadcast-label">BROADCAST LUTSAVE</span>
     <p class="broadcast-text" id="broadcastText"></p>
     <span class="broadcast-time" id="broadcastTime"></span>
     <button class="broadcast-close" id="broadcastClose" type="button" aria-label="Tutup notifikasi">×</button>
@@ -244,14 +257,14 @@
 
   <div class="closed-overlay" id="closedOverlay" aria-hidden="true">
     <div class="closed-box">
-      <div class="closed-icon">⛔</div>
+      <div class="closed-icon">!</div>
       <h2>Site paused.</h2>
       <p id="closedMessage">Website sedang ditutup sementara oleh administrator.</p>
-      <button class="closed-refresh" id="refreshStatusBtn" type="button">CHECK AGAIN ↻</button>
+      <button class="closed-refresh" id="refreshStatusBtn" type="button">CHECK AGAIN</button>
     </div>
   </div>
 
-  <!-- Custom cursor logic — preserved -->
+  <!-- Custom cursor logic — yellow circle, attaches to interactive controls -->
   <script>
     (() => {
       const cursor = document.getElementById('customCursor');
@@ -259,17 +272,42 @@
 
       const ring = cursor.querySelector('.custom-cursor-ring');
       const label = cursor.querySelector('.custom-cursor-label');
-
       let mouseX = window.innerWidth / 2;
       let mouseY = window.innerHeight / 2;
       let ringX = mouseX;
       let ringY = mouseY;
       let visible = false;
+      let activeTarget = null;
 
       const interactiveSelector = [
         'a', 'button', 'input', 'textarea', 'select',
         '[role="button"]', '.tab', '.download-option'
       ].join(',');
+
+      function updateTargetShape(target) {
+        if (!target || !target.isConnected) return;
+        const rect = target.getBoundingClientRect();
+        const style = getComputedStyle(target);
+        cursor.style.setProperty('--target-width', `${Math.max(8, rect.width)}px`);
+        cursor.style.setProperty('--target-height', `${Math.max(8, rect.height)}px`);
+        cursor.style.setProperty('--target-radius', style.borderRadius || '8px');
+        cursor.style.setProperty('--target-center-x', `${rect.left + rect.width / 2}px`);
+        cursor.style.setProperty('--target-center-y', `${rect.top + rect.height / 2}px`);
+      }
+
+      function attachTo(target) {
+        activeTarget = target;
+        cursor.classList.add('is-hover', 'is-attached');
+        updateTargetShape(target);
+        const customText = target.getAttribute('data-cursor-text');
+        label.textContent = customText || (target.matches('a') ? '◉' : target.matches('input, textarea') ? 'TYPE' : '◉');
+      }
+
+      function detach() {
+        activeTarget = null;
+        cursor.classList.remove('is-hover', 'is-attached');
+        label.textContent = '';
+      }
 
       window.addEventListener('mousemove', (event) => {
         mouseX = event.clientX;
@@ -281,8 +319,10 @@
       }, { passive: true });
 
       function animate() {
-        ringX += (mouseX - ringX) * 0.16;
-        ringY += (mouseY - ringY) * 0.16;
+        const targetX = activeTarget ? Number.parseFloat(cursor.style.getPropertyValue('--target-center-x')) : mouseX;
+        const targetY = activeTarget ? Number.parseFloat(cursor.style.getPropertyValue('--target-center-y')) : mouseY;
+        ringX += (targetX - ringX) * (activeTarget ? 0.28 : 0.18);
+        ringY += (targetY - ringY) * (activeTarget ? 0.28 : 0.18);
         cursor.style.setProperty('--ring-x', `${ringX}px`);
         cursor.style.setProperty('--ring-y', `${ringY}px`);
         requestAnimationFrame(animate);
@@ -290,34 +330,26 @@
       animate();
 
       document.addEventListener('mouseover', (event) => {
-        const target = event.target.closest(interactiveSelector);
-        if (!target) return;
-
-        cursor.classList.add('is-hover');
-
-        const customText = target.getAttribute('data-cursor-text');
-        label.textContent = customText || (
-          target.matches('a') ? 'OPEN' :
-          target.matches('input, textarea') ? 'TYPE' :
-          'CLICK'
-        );
+        const target = event.target.closest?.(interactiveSelector);
+        if (target) attachTo(target);
       });
 
       document.addEventListener('mouseout', (event) => {
-        if (!event.relatedTarget || !event.relatedTarget.closest?.(interactiveSelector)) {
-          cursor.classList.remove('is-hover');
-          label.textContent = '';
+        if (activeTarget && (!event.relatedTarget || !activeTarget.contains(event.relatedTarget))) {
+          const nextTarget = event.relatedTarget?.closest?.(interactiveSelector);
+          if (nextTarget) attachTo(nextTarget);
+          else detach();
         }
       });
 
+      window.addEventListener('scroll', () => updateTargetShape(activeTarget), { passive: true });
+      window.addEventListener('resize', () => updateTargetShape(activeTarget), { passive: true });
       document.addEventListener('mousedown', () => cursor.classList.add('is-down'));
       document.addEventListener('mouseup', () => cursor.classList.remove('is-down'));
-
       document.addEventListener('mouseleave', () => {
         cursor.classList.remove('is-visible');
         visible = false;
       });
-
       document.addEventListener('mouseenter', () => {
         if (visible) cursor.classList.add('is-visible');
       });
