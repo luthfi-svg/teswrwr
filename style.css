@@ -1456,3 +1456,65 @@ input:-webkit-autofill:focus {
     scroll-behavior: auto !important;
   }
 }
+
+/* =====================================================================
+   MODE RINGAN — otomatis di HP / layar sentuh
+   Tampilan kaca tetap dipertahankan lewat gradien + highlight,
+   tapi tanpa blur real-time, animasi latar, dan mask tepi.
+   ===================================================================== */
+@media (max-width: 900px), (pointer: coarse) {
+  :root {
+    --blur: none;
+    --blur-soft: none;
+    --glass: linear-gradient(135deg,
+      rgba(255, 255, 255, 0.3) 0%,
+      rgba(255, 255, 255, 0.12) 50%,
+      rgba(255, 255, 255, 0.2) 100%);
+    --shadow-panel:
+      inset 0 1px 1px rgba(255, 255, 255, 0.55),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.18),
+      0 6px 16px rgba(4, 18, 90, 0.22);
+    --shadow-ctl:
+      inset 0 1px 1px rgba(255, 255, 255, 0.5),
+      0 2px 6px rgba(4, 18, 90, 0.18);
+  }
+
+  /* latar statis, tanpa blur & tanpa animasi */
+  body::before { inset: 0; animation: none; }
+  body::after  { filter: none; animation: none; }
+  .video-background { display: none; }
+
+  /* tepi menyala (mask) diganti garis tipis murah */
+  .sidebar::before, .browser-bar::before, .preview-card::before,
+  .downloader::before, .history::before, .footer::before,
+  .result-card::before, .stalker-card::before, .site-notice::before,
+  .broadcast-notice::before, .toast::before, .closed-box::before {
+    display: none;
+  }
+  .sidebar, .browser-bar, .preview-card, .downloader, .history, .footer,
+  .result-card, .stalker-card, .site-notice, .broadcast-notice, .toast, .closed-box {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    outline: 1px solid rgba(255, 255, 255, 0.28);
+    outline-offset: -1px;
+  }
+
+  .tabs, .closed-overlay, .platform-transition__blocks span {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .closed-overlay { background: rgba(4, 14, 70, 0.82); }
+  .platform-transition__blocks span {
+    background: linear-gradient(180deg, rgba(60, 130, 235, 0.95), rgba(20, 70, 210, 0.98));
+  }
+
+  /* notice / toast tanpa blur perlu fill lebih pekat biar terbaca */
+  .site-notice, .broadcast-notice, .toast, .closed-box {
+    background:
+      linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08)),
+      rgba(14, 48, 170, 0.92);
+  }
+
+  .hero h2 { text-shadow: none; }
+  .images-grid img, .cover, .stalker-avatar, .media-player { box-shadow: none; }
+}
